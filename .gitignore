@@ -1,0 +1,38 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# IDEs and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Private media and generated outputs
+data/*
+!data/.gitkeep
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.log
+outputs/
+results/
+.env
+
+# Local configuration
+config.local.yaml
+
+# Private collaboration notes
+CLAUDE.md
