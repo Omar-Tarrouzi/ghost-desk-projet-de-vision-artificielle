@@ -50,3 +50,5 @@ uv run --python 3.11 python -m unittest discover -s tests -v
 ```
 
 Les tests utilisent des données simulées et s’exécutent sans webcam. Le notebook `notebooks/00_capture.ipynb` montre les canaux de couleur et le comportement en cas d’image manquante. Pour l’ouvrir, utilisez un noyau Jupyter avec OpenCV et NumPy disponibles.
+
+La [démo de souris gestuelle](demos/gesture-mouse/README.md) permet d'essayer les clics, le glisser-déposer, le défilement et la sélection dans une fenêtre d'entraînement.

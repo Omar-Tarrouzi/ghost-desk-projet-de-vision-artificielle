@@ -1,0 +1,123 @@
+"""Small, mutually exclusive gesture recognizer for the practice window."""
+
+import math
+
+import numpy as np
+
+
+WIDTH, HEIGHT = 960, 620
+
+
+def finger_extended(coords, base, joint, tip):
+    """Check a straight finger and a fingertip farther from the wrist."""
+    inward = coords[base] - coords[joint]
+    outward = coords[tip] - coords[joint]
+    length = np.linalg.norm(inward) * np.linalg.norm(outward)
+    if length < 1e-6:
+        return False
+    straight = np.dot(inward, outward) / length < -0.65
+    farther = np.linalg.norm(coords[tip] - coords[0]) > 1.1 * np.linalg.norm(coords[joint] - coords[0])
+    return bool(straight and farther)
+
+
+def scroll_pose(coords):
+    """Index and middle extended, ring and little finger folded."""
+    extended = [finger_extended(coords, i, i + 1, i + 3) for i in (5, 9, 13, 17)]
+    return extended == [True, True, False, False]
+
+
+class HandMouse:
+    def __init__(self):
+        self.point = np.array([WIDTH / 2, HEIGHT / 2], dtype=float)
+        self.armed = False
+        self.pressed = False
+        self.right_pressed = False
+        self.scrolling = False
+        self.since = None
+        self.candidate = None
+        self.last = None
+        self.anchor = None
+        self.scroll_y = None
+
+    def cancel(self):
+        event = "cancel" if self.pressed or self.right_pressed or self.scrolling else None
+        self.armed = self.pressed = self.right_pressed = self.scrolling = False
+        self.since = self.candidate = self.last = self.anchor = self.scroll_y = None
+        return self.point.copy(), event
+
+    def update(self, hand, now, aspect):
+        """Return pointer position and one edge or scroll step per update."""
+        if hand is None or (self.last is not None and not 0 < now - self.last <= 0.3):
+            return self.cancel()
+        elapsed = 0.03 if self.last is None else now - self.last
+        self.last = now
+        coords = np.array([(p.x * aspect, p.y) for p in hand])
+        scale = np.linalg.norm(coords[5] - coords[17])
+        if scale < 0.04 or not np.all(np.isfinite(coords)):
+            return self.cancel()
+        index_gap = np.linalg.norm(coords[4] - coords[8]) / scale
+        middle_gap = np.linalg.norm(coords[4] - coords[12]) / scale
+        fingers_open = index_gap > 0.5 and middle_gap > 0.5
+        is_scroll = fingers_open and scroll_pose(coords)
+        palm = np.mean([[hand[i].x, hand[i].y] for i in (0, 5, 9, 13, 17)], axis=0)
+        alpha = 1 - math.exp(-elapsed / 0.06)
+
+        if self.pressed:
+            desired = self.anchor[0] + (palm - self.anchor[1]) * [WIDTH, HEIGHT] / 0.7
+            self.point += alpha * (desired - self.point)
+            self.point = np.clip(self.point, [0, 110], [WIDTH - 1, HEIGHT - 1])
+            if index_gap > 0.5:
+                self.pressed = False
+                return self.point.copy(), "up"
+            return self.point.copy(), None
+
+        if self.right_pressed:
+            if middle_gap > 0.5:
+                self.right_pressed = False
+                return self.point.copy(), "right_up"
+            return self.point.copy(), None
+
+        if self.scrolling:
+            if not is_scroll:
+                self.scrolling = False
+                self.scroll_y = None
+                return self.point.copy(), None
+            travel = palm[1] - self.scroll_y
+            if abs(travel) >= 0.035:
+                self.scroll_y += math.copysign(0.035, travel)
+                return self.point.copy(), "scroll_down" if travel > 0 else "scroll_up"
+            return self.point.copy(), None
+
+        candidate = None
+        if self.armed:
+            if index_gap < 0.3:
+                candidate = "left"
+            elif middle_gap < 0.3 and index_gap > 0.5:
+                candidate = "right"
+            elif is_scroll:
+                candidate = "scroll"
+        if candidate is not None:
+            if candidate != self.candidate:
+                self.candidate, self.since = candidate, now
+            hold = 0.3 if candidate == "scroll" else 0.1
+            if now - self.since >= hold:
+                self.armed = False
+                self.since = self.candidate = None
+                if candidate == "scroll":
+                    self.scrolling, self.scroll_y = True, palm[1]
+                elif candidate == "right":
+                    self.right_pressed = True
+                    return self.point.copy(), "right_down"
+                else:
+                    self.pressed = True
+                    self.anchor = self.point.copy(), palm.copy()
+                    return self.point.copy(), "down"
+            return self.point.copy(), None
+
+        self.since = self.candidate = None
+        if fingers_open and not is_scroll:
+            self.armed = True
+            tip = np.array([hand[8].x, hand[8].y])
+            desired = np.clip((tip - 0.15) / 0.7, 0, 1) * [WIDTH, HEIGHT]
+            self.point += alpha * (desired - self.point)
+        return self.point.copy(), None
