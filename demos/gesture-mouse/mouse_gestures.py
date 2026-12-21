@@ -45,7 +45,7 @@ class HandMouse:
         self.since = self.candidate = self.last = self.anchor = self.scroll_y = None
         return self.point.copy(), event
 
-    def update(self, hand, now, aspect):
+    def update(self, hand, now, aspect, *, pose=None):
         """Return pointer position and one edge or scroll step per update."""
         if hand is None or (self.last is not None and not 0 < now - self.last <= 0.3):
             return self.cancel()
@@ -57,8 +57,16 @@ class HandMouse:
             return self.cancel()
         index_gap = np.linalg.norm(coords[4] - coords[8]) / scale
         middle_gap = np.linalg.norm(coords[4] - coords[12]) / scale
-        fingers_open = index_gap > 0.5 and middle_gap > 0.5
-        is_scroll = fingers_open and scroll_pose(coords)
+        if pose is None:
+            fingers_open = index_gap > 0.5 and middle_gap > 0.5
+            is_scroll = fingers_open and scroll_pose(coords)
+            left, right = index_gap < 0.3, middle_gap < 0.3 and index_gap > 0.5
+            release_left, release_right = index_gap > 0.5, middle_gap > 0.5
+        else:
+            # Learned posture, same temporal controls and movement geometry.
+            fingers_open, is_scroll = pose == "open", pose == "scroll"
+            left, right = pose == "left", pose == "right"
+            release_left, release_right = not left, not right
         palm = np.mean([[hand[i].x, hand[i].y] for i in (0, 5, 9, 13, 17)], axis=0)
         alpha = 1 - math.exp(-elapsed / 0.06)
 
@@ -66,13 +74,13 @@ class HandMouse:
             desired = self.anchor[0] + (palm - self.anchor[1]) * [WIDTH, HEIGHT] / 0.7
             self.point += alpha * (desired - self.point)
             self.point = np.clip(self.point, [0, 110], [WIDTH - 1, HEIGHT - 1])
-            if index_gap > 0.5:
+            if release_left:
                 self.pressed = False
                 return self.point.copy(), "up"
             return self.point.copy(), None
 
         if self.right_pressed:
-            if middle_gap > 0.5:
+            if release_right:
                 self.right_pressed = False
                 return self.point.copy(), "right_up"
             return self.point.copy(), None
@@ -90,9 +98,9 @@ class HandMouse:
 
         candidate = None
         if self.armed:
-            if index_gap < 0.3:
+            if left:
                 candidate = "left"
-            elif middle_gap < 0.3 and index_gap > 0.5:
+            elif right:
                 candidate = "right"
             elif is_scroll:
                 candidate = "scroll"

@@ -2,4 +2,9 @@
 name = "ghostdesk-gesture-demo"
 version = "0.1.0"
 requires-python = ">=3.11,<3.12"
-dependencies = ["mediapipe>=0.10.21,<0.11", "opencv-contrib-python>=4.11,<5"]
+dependencies = [
+    "mediapipe>=0.10.21,<0.11",
+    "opencv-contrib-python>=4.11,<5",
+    "pillow>=10.1",
+    "scikit-learn>=1.5,<2",
+]

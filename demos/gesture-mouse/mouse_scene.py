@@ -1,11 +1,14 @@
 """Interactive exercises for the standalone gesture demonstration."""
 
 import ctypes
+from functools import lru_cache, partial
 import os
 from time import monotonic
 
 import cv2
 import numpy as np
+
+from gesture_learning import NAMES, POSES, PROMPTS, SAMPLES
 
 
 WIDTH, HEIGHT = 960, 620
@@ -156,23 +159,95 @@ class Practice:
             self.drag_offset = self.click_start = None
 
 
-def draw(practice, point, mouse, frame, tracked, paused=False):
-    canvas = np.full((HEIGHT, WIDTH, 3), (31, 25, 22), dtype=np.uint8)
-    def label(text, pos, size=0.55, color=(240, 240, 240)):
-        cv2.putText(canvas, text, pos, cv2.FONT_HERSHEY_SIMPLEX, size, color, 1, cv2.LINE_AA)
-    label("GhostDesk - gestes de souris", (20, 35), 0.9)
-    label("Exercices dans cette fenetre | Pincez un onglet ou appuyez sur 1, 2, 3, 4", (20, 65))
-    label("Espace: pause / reprise     R: recommencer     Echap: quitter", (20, 92))
+def write_label(canvas, text, pos, size=0.55, color=(239, 236, 230)):
+    cv2.putText(canvas, text, pos, cv2.FONT_HERSHEY_SIMPLEX, size, color, 1, cv2.LINE_AA)
+
+
+@lru_cache(maxsize=len(MODES))
+def layout(mode):
+    canvas = np.full((HEIGHT, WIDTH, 3), (34, 27, 23), dtype=np.uint8)
+    label = partial(write_label, canvas)
+    muted = (170, 165, 158)
+    cv2.rectangle(canvas, (0, 0), (WIDTH - 1, 4), (218, 177, 83), -1)
+    label("GhostDesk", (20, 43), 1.0)
+    label("Souris gestuelle", (210, 42), 0.64, muted)
     for i, (name, tab) in enumerate(zip(MODES, TABS)):
-        cv2.rectangle(canvas, tab[:2], tab[2:], (110, 80, 35) if i == practice.mode else (60, 48, 40), -1)
+        cv2.rectangle(canvas, tab[:2], tab[2:], (122, 84, 38) if i == mode else (60, 48, 40), -1)
+        if i == mode:
+            cv2.line(canvas, (tab[0], tab[3]), (tab[2], tab[3]), (218, 177, 83), 2)
         label(f"{i + 1}  {name}", (tab[0] + 12, tab[1] + 25), 0.6)
+    cv2.rectangle(canvas, (12, 162), (355, 448), (49, 39, 32), -1)
+    cv2.rectangle(canvas, (12, 539), (947, 614), (49, 39, 32), -1)
+    for i, instruction in enumerate(HELP[mode]):
+        label(instruction, (20, 366 + i * 23), 0.48, muted)
+    return canvas
+
+
+def skeleton(frame, hand):
+    if hand is None:
+        return
+    h, w = frame.shape[:2]
+    pts = np.array([(p.x*w, p.y*h) for p in hand], np.int32)
+    for chain in ((0, 1, 2, 3, 4), (5, 6, 7, 8), (9, 10, 11, 12),
+                  (13, 14, 15, 16), (17, 18, 19, 20), (0, 5, 9, 13, 17, 0)):
+        cv2.polylines(frame, [pts[list(chain)]], False, (95, 228, 177), 1, cv2.LINE_AA)
+    for i, p in enumerate(pts):
+        cv2.circle(frame, p, 3 if i in (4, 8, 12) else 2, (65, 208, 255), -1, cv2.LINE_AA)
+
+
+def draw_capture(capture, frame, hand, loading=False):
+    canvas = np.full((HEIGHT, WIDTH, 3), (34, 27, 23), dtype=np.uint8)
+    label = partial(write_label, canvas)
+    step = len(capture.clips)
+    stage = "Apprentissage" if step < 4 else "Test sur de nouvelles prises"
+    label("GhostDesk    /    SVM", (24, 47), 0.92)
+    label(f"{stage}   {step % 4 + 1}/4", (410, 46), 0.73, (153, 235, 182))
+    label(PROMPTS[capture.pose], (24, 99), 0.68)
+    h, w = frame.shape[:2]
+    ratio = min(545 / w, 358 / h)
+    video = cv2.resize(frame, None, fx=ratio, fy=ratio)
+    skeleton(video, hand)
+    canvas[130:130 + video.shape[0], 24:24 + video.shape[1]] = video
+    for i, name in enumerate(NAMES):
+        y = 130 + i*72
+        color = (122, 84, 38) if i == capture.pose else (60, 48, 40)
+        cv2.rectangle(canvas, (590, y), (935, y+60), color, -1)
+        label(name, (610, y+39), 0.72)
+    label("21 points" if hand is not None else "Montrez la main entiere", (590, 448), 0.59)
+    label(f"Prise : {len(capture.frames)}/{SAMPLES} images", (590, 482), 0.59)
+    cv2.rectangle(canvas, (24, 510), (935, 518), (70, 60, 50), -1)
+    progress = (step + len(capture.frames) / SAMPLES) / 8
+    cv2.rectangle(canvas, (24, 510), (24 + int(911 * progress), 518), (95, 228, 177), -1)
+    label("Chargement du SVM en cours..." if loading else capture.message, (24, 559), 0.68)
+    label("Gardez la meme main.   A : annuler   |   Echap : quitter", (24, 598), 0.54)
+    return canvas
+
+
+def draw(practice, point, mouse, frame, tracked, paused=False, *, hand=None,
+         vector=None, model=None, pose=None, learned=False, replay=None, forecast=None, future=None):
+    canvas = layout(practice.mode).copy()
+    label = partial(write_label, canvas)
     h, w = frame.shape[:2]
     ratio = min(320 / w, 150 / h)
     thumb = cv2.resize(frame, None, fx=ratio, fy=ratio)
+    skeleton(thumb, hand)
     canvas[170:170 + thumb.shape[0], 20:20 + thumb.shape[1]] = thumb
-    label("Main detectee" if tracked else "Montrez une main entiere", (20, 342))
-    for i, instruction in enumerate(HELP[practice.mode]):
-        label(instruction, (20, 366 + i * 23), 0.48)
+    accent = (95, 228, 177)
+    yellow = (65, 208, 255)
+    if replay is not None:
+        label("SIMULATION  /  sans webcam", (500, 42), 0.72, yellow)
+        label(f"{replay}    |    Regles    |    P : prediction    |    Espace : pause    |    Echap : quitter", (20, 83), 0.55)
+    else:
+        method = "SVM" if learned else "Regles"
+        status = "A : entrainer le SVM" if model is None else f"Test : {model.hits}/4   S : sauver profil"
+        label(f"{method}    /    {status}", (440, 42), 0.62, accent)
+        label("1-4 Exercices   K Clavier main   G Regard   A Apprendre   M Methode   P Prediction   Espace Pause   R Reset   Esc Quitter", (20, 83), 0.44)
+    status_color = (170, 230, 145) if tracked else (140, 190, 255)
+    label("21 points" if tracked else "Montrez une main entiere", (20, 342), 0.52, status_color)
+    if vector is not None:
+        label(f"Index {vector[-2]:.2f}   Majeur {vector[-1]:.2f}", (115, 342), 0.45)
+    if pose is not None:
+        label("SVM : " + NAMES[POSES.index(pose)], (20, 437), 0.51, accent)
     if practice.mode == 0:
         cv2.rectangle(canvas, TARGET[:2], TARGET[2:], (125, 95, 35), -1)
         label("CIBLE DE CLIC", (674, 235), 0.65)
@@ -214,6 +289,13 @@ def draw(practice, point, mouse, frame, tracked, paused=False):
     state = "PAUSE" if paused else "DEFILEMENT" if mouse.scrolling else "CLIC DROIT" if mouse.right_pressed else "PINCE" if mouse.pressed else "POINTEUR"
     label(f"Etat: {state}", (20, 565), 0.7, (130, 240, 180))
     label(practice.message, (20, 600), 0.56)
+    if forecast is not None:
+        text = "+120 ms"
+        if forecast.count:
+            text += f"   Erreur : {forecast.mae:.1f} px   Immobile : {forecast.baseline_mae:.1f} px   n={forecast.count}"
+        label(text, (385, 565), 0.52, yellow)
+    if future is not None:
+        cv2.drawMarker(canvas, tuple(future.astype(int)), yellow, cv2.MARKER_CROSS, 19, 2)
     color = (100, 255, 150) if mouse.pressed or mouse.right_pressed else (255, 235, 140)
     cv2.circle(canvas, tuple(point.astype(int)), 12, color, 3, cv2.LINE_AA)
     return canvas

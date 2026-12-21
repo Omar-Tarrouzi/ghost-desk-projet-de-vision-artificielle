@@ -1,8 +1,30 @@
 # GhostDesk
 
-GhostDesk est un projet de vision artificielle pour Windows. Il vise à transformer une surface de travail en clavier virtuel et à permettre le contrôle de la souris par gestes à l’aide d’une webcam.
+[Installation, tests et développement du clavier sur bureau](docs/DEMARRAGE_ET_CLAVIER.md)
 
-Cette version fournit un aperçu webcam et les types Python qui représentent les points d’une main et les événements de clavier ou de souris. Le suivi des mains, le clavier virtuel et les gestes souris font partie de la démonstration prévue.
+GhostDesk transforme les mouvements d’une main filmée par une webcam en actions de souris. Dans un bureau simulé, l’utilisateur peut cliquer, déplacer une carte, faire défiler des documents et sélectionner plusieurs fichiers. Les actions restent dans la fenêtre.
+
+## Essayer la souris gestuelle
+
+Avec Python 3.11 et uv, depuis la racine du dépôt sous PowerShell, lancez une simulation sans caméra.
+
+```powershell
+cd demos\gesture-mouse
+uv run --locked --python 3.11 python mouse_demo.py --replay
+```
+
+Pour passer à la webcam, fermez la simulation avec Échap puis exécutez ces commandes dans le même dossier. Adaptez le numéro de caméra au PC.
+
+```powershell
+Invoke-WebRequest 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task' -OutFile hand_landmarker.task
+uv run --locked --python 3.11 python mouse_demo.py --camera 0
+```
+
+Présentez une main ouverte. **1 à 4** changent d’exercice, **A** lance l’apprentissage personnalisé, **M** bascule entre règles et SVM après entraînement, **P** affiche une prévision du curseur à 120 ms. Consultez le [guide de la démo](demos/gesture-mouse/README.md) et la [fiche du sujet 1](GhostDesk_Sujet_1.md).
+
+**K** ouvre le clavier par groupes de lettres. **G** calibre le regard pour viser les groupes et les lettres, avec validation par pincement ou Espace. Le mode regard nécessite le [modèle de visage](demos/gesture-mouse/README.md#test-du-regard). Échap revient à la souris.
+
+## Utilitaires de diagnostic
 
 Installez uv et Python 3.11, puis ouvrez PowerShell à la racine du dépôt cloné.
 
@@ -51,4 +73,4 @@ uv run --python 3.11 python -m unittest discover -s tests -v
 
 Les tests utilisent des données simulées et s’exécutent sans webcam. Le notebook `notebooks/00_capture.ipynb` montre les canaux de couleur et le comportement en cas d’image manquante. Pour l’ouvrir, utilisez un noyau Jupyter avec OpenCV et NumPy disponibles.
 
-La [démo de souris gestuelle](demos/gesture-mouse/README.md) permet d'essayer les clics, le glisser-déposer, le défilement et la sélection dans une fenêtre d'entraînement.
+Les essais de [clavier AZERTY](demos/gesture-mouse/README.md#clavier-azerty-par-trajectoire) et de [suivi du regard](demos/gesture-mouse/README.md#test-du-regard) sont des expériences séparées.

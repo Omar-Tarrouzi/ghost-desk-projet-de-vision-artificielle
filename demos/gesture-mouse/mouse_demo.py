@@ -1,40 +1,94 @@
 """Standalone gesture exercises with a camera-controlled cursor."""
 
 import argparse
+from importlib import import_module
 from pathlib import Path
+from threading import Thread
 from time import monotonic
+from zipfile import BadZipFile
 
 import cv2
+import numpy as np
 
-import mediapipe as mp
+from gesture_learning import GestureModel, GuidedCapture, PROFILE, features
 from mouse_gestures import HandMouse
-from mouse_scene import Practice, draw, contains, TABS, TARGET, DROP, WIDTH, HEIGHT
+from mouse_scene import Practice, draw, draw_capture, contains, TABS, TARGET, DROP, WIDTH, HEIGHT
+from pointer_forecast import PointerForecast
 
 
-def make_tracker(model):
+def make_tracker(model, *, num_hands=1):
+    import mediapipe as mp
     options = mp.tasks.vision.HandLandmarkerOptions(
         base_options=mp.tasks.BaseOptions(model_asset_path=str(model)),
         running_mode=mp.tasks.vision.RunningMode.VIDEO,
-        num_hands=1,
+        num_hands=num_hands,
     )
     return mp.tasks.vision.HandLandmarker.create_from_options(options)
 
 
 def landmarks(tracker, frame, timestamp):
+    import mediapipe as mp
     rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
     image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
     return tracker.detect_for_video(image, timestamp).hand_landmarks
 
 
+def run_replay(title):
+    from demo_replay import replay_frames
+
+    frame = np.full((480, 640, 3), (61, 49, 37), np.uint8)
+    forecast = PointerForecast()
+    paused = False
+    cv2.namedWindow(title, cv2.WINDOW_AUTOSIZE)
+    while True:
+        practice, mouse = Practice(), HandMouse()
+        for i, (mode, hand, caption) in enumerate(replay_frames()):
+            now = i / 30
+            if mode != practice.mode:
+                practice.set_mode(mode)
+                mouse = HandMouse()
+                if forecast:
+                    forecast.update(None, now)
+            point, event = mouse.update(hand, now, 4/3)
+            practice.update(point, event, now)
+            future = forecast.update(point, now) if forecast else None
+            while True:
+                canvas = draw(practice, point, mouse, frame, True, paused, hand=hand,
+                              vector=features(hand, 4/3), replay=caption, forecast=forecast, future=future)
+                cv2.imshow(title, canvas)
+                key = cv2.waitKey(30) & 0xff
+                if key == 27 or cv2.getWindowProperty(title, cv2.WND_PROP_VISIBLE) < 1:
+                    return
+                if key == 32:
+                    paused = not paused
+                if key in (ord("p"), ord("P")):
+                    forecast = None if forecast else PointerForecast()
+                    future = None
+                if not paused:
+                    break
+        if forecast:
+            forecast = PointerForecast()
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--camera", type=int, default=0)
+    parser.add_argument("--replay", action="store_true", help="Simulation sans camera")
     args = parser.parse_args()
     title = "GhostDesk - souris gestuelle"
+    if args.replay:
+        try:
+            run_replay(title + " (simulation)")
+        finally:
+            cv2.destroyAllWindows()
+        return
     model = Path(__file__).with_name("hand_landmarker.task")
     if not model.is_file():
         parser.exit(1, "Modele manquant. Telechargez hand_landmarker.task comme indique dans le README.\n")
+    # Importing SciPy/sklearn on a cold Windows machine can take several seconds.
+    # Do it while the camera starts, so the last capture doesn't freeze the UI.
+    warmup = Thread(target=import_module, args=("sklearn.svm",), daemon=True)
+    warmup.start()
     camera = cv2.VideoCapture(args.camera)
     try:
         if not camera.isOpened():
@@ -44,10 +98,18 @@ def main():
             timestamp = -1
             paused = False
             pending_mode = None
+            keyboard = None
+            capture = classifier = forecast = None
+            learned = False
+            if PROFILE.exists():
+                try:
+                    classifier = GestureModel.load()
+                except (OSError, ValueError, KeyError, BadZipFile) as error:
+                    print(f"Profil ignore : {error}", flush=True)
 
             def click_tab(event, x, y, flags, userdata):
                 nonlocal pending_mode
-                if event == cv2.EVENT_LBUTTONDOWN:
+                if capture is None and event == cv2.EVENT_LBUTTONDOWN:
                     pending_mode = next((i for i, rect in enumerate(TABS) if contains(rect, (x, y))), None)
 
             cv2.namedWindow(title, cv2.WINDOW_AUTOSIZE)
@@ -63,27 +125,94 @@ def main():
                 timestamp = max(timestamp + 1, int(now * 1000))
                 hands = landmarks(tracker, frame, timestamp) if not paused else []
                 hand = hands[0] if hands else None
+                vector = features(hand, w/h)
+                if vector is None:
+                    hand = None
+                if capture is not None:
+                    trained = capture.update(vector, now)
+                    if trained is not None:
+                        classifier, capture = trained, None
+                        print("Matrice (lignes attendues, colonnes predites : ouverte, index, majeur, V)")
+                        print(trained.confusion, flush=True)
+                        practice.message = "SVM pret. M : activer le SVM. S : sauvegarder les mesures."
+                        learned = False
+                        continue
+                    cv2.imshow(title, draw_capture(capture, frame, hand, warmup.is_alive()))
+                    key = cv2.waitKey(1) & 0xff
+                    if key == 27 or cv2.getWindowProperty(title, cv2.WND_PROP_VISIBLE) < 1:
+                        break
+                    if key == 32 and hand is not None and not warmup.is_alive():
+                        capture.start()
+                    elif key in (ord("a"), ord("A")):
+                        capture = None
+                        practice.message = "Apprentissage annule."
+                    continue
+                pose = classifier.predict(vector) if classifier else None
                 old_mode = practice.mode
                 if pending_mode is not None:
                     practice.set_mode(pending_mode)
                     pending_mode = None
                     mouse = HandMouse()
-                point, event = mouse.update(hand, now, w / h)
+                point, event = mouse.update(hand, now, w / h, pose=pose if learned else None)
                 if not paused:
                     practice.update(point, event, now)
                 if practice.mode != old_mode:
                     mouse = HandMouse()
-                cv2.imshow(title, draw(practice, point, mouse, frame, hand is not None, paused))
+                    if forecast:
+                        forecast.update(None, now)
+                future = forecast.update(point if mouse.last is not None else None, now) if forecast else None
+                cv2.imshow(title, draw(practice, point, mouse, frame, hand is not None, paused,
+                                       hand=hand, vector=vector, model=classifier, pose=pose,
+                                       learned=learned, forecast=forecast, future=future))
                 key = cv2.waitKey(1) & 0xff
                 if key == 27 or cv2.getWindowProperty(title, cv2.WND_PROP_VISIBLE) < 1:
                     break
-                if key in (ord("r"), ord("R")):
+                if key in b"kKgG":
+                    from group_keyboard import GroupKeyboard, run_keyboard
+                    keyboard = keyboard or GroupKeyboard()
+                    practice.cancel()
+                    mouse = HandMouse()
+                    if forecast:
+                        forecast.update(None, now)
+                    cv2.setMouseCallback(title, lambda *args: None)
+                    practice.message = run_keyboard(keyboard, camera, tracker, title, key in b"gG")
+                    if cv2.getWindowProperty(title, cv2.WND_PROP_VISIBLE) < 1:
+                        break
+                    cv2.setMouseCallback(title, click_tab)
+                    pending_mode = None
+                    timestamp = int(monotonic()*1000)
+                elif key in (ord("r"), ord("R")):
                     mode = practice.mode
                     mouse, practice = HandMouse(), Practice()
                     practice.set_mode(mode)
+                    if forecast:
+                        forecast = PointerForecast()
                 elif ord("1") <= key <= ord("4"):
                     practice.set_mode(key - ord("1"))
                     mouse = HandMouse()
+                    if forecast:
+                        forecast.update(None, now)
+                elif key in (ord("p"), ord("P")):
+                    forecast = None if forecast else PointerForecast()
+                elif key in (ord("a"), ord("A"), ord("m"), ord("M")):
+                    practice.cancel()
+                    mouse = HandMouse()
+                    if forecast:
+                        forecast.update(None, now)
+                    if key in (ord("a"), ord("A")):
+                        paused = False
+                        capture = GuidedCapture()
+                    elif classifier is None:
+                        practice.message = "Entrainez le SVM avec A avant de changer de methode."
+                    else:
+                        learned = not learned
+                        practice.message = "Methode changee. Ouvrez la main."
+                elif key in (ord("s"), ord("S")) and classifier:
+                    try:
+                        classifier.save()
+                        practice.message = "Profil local enregistre (mesures uniquement)."
+                    except OSError:
+                        practice.message = "Ecriture impossible. Le profil reste actif en memoire."
                 elif key == 32:
                     paused = not paused
                     practice.cancel()
