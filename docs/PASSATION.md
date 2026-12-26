@@ -88,6 +88,15 @@ Ouvrir un document de test sans enjeu sur l’écran principal. **Maintenir F8 e
 - V maintenu puis montée ou descente pour défiler. Dans l’exercice 3 de la fenêtre d’entraînement, le bandeau indique quel doigt corriger et la barre montre les 300 ms de maintien.
 - La perte de suivi suspend les commandes. Ce mode emploie les règles géométriques. Aucun bouton système n’est maintenu. Le glisser-déposer et la sélection rectangulaire restent dans la simulation.
 
+## Clavier Windows en direct
+
+Pour la démo actuelle, composer le texte dans le clavier GhostDesk, appuyer sur **C**, puis coller avec **Ctrl+V** dans le Bloc-notes. Pour ajouter la saisie directe, partir de `desk_keyboard.py` et suivre ce parcours.
+
+1. Ajouter un mode Windows à activation explicite. Choisir une fenêtre cible, afficher son titre et maintenir **F8** pour autoriser la saisie. Au relâchement, suspendre les envois et annuler toute frappe en cours. Si la fenêtre active change, suspendre et demander de sélectionner à nouveau la cible. Échap ferme le mode.
+2. Utiliser la lettre confirmée par Espace, par le pincement ou par le détecteur temporel pour produire un seul événement `KEY_PRESS`. Brancher une sortie Windows distincte qui utilise `SendInput` en mode Unicode. Vérifier la fenêtre active juste avant chaque envoi. Garder le widget de saisie actuel pour la simulation et comme aperçu.
+3. Commencer avec les lettres, l’espace et Retour arrière. Pour les suggestions, ajouter un mode « envoyer le mot validé » dans lequel GhostDesk conserve le mot en cours jusqu’à sa confirmation. Le mot corrigé est envoyé une seule fois. Cette méthode permet de corriger les lettres sans modifier un texte que l’utilisateur a déjà édité dans l’application cible.
+4. Tester dans un Bloc-notes vierge avec « je suis prêt », deux lettres identiques et une correction « salit → salut ». Vérifier aussi l’absence d’envoi lors d’un survol, d’une perte de la main, d’un relâchement de F8 ou d’un changement de fenêtre. Tester le détecteur avec une sortie simulée, puis répéter sur Windows pour mesurer les omissions et les doublons.
+
 ## Ce que le cours apporte à la vidéo
 
 | Notion | Démonstration courte et fichier à expliquer |
