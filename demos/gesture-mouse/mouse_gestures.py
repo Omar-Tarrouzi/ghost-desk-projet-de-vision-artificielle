@@ -4,7 +4,6 @@ import math
 
 import numpy as np
 
-
 WIDTH, HEIGHT = 960, 620
 
 
@@ -16,14 +15,22 @@ def finger_extended(coords, base, joint, tip):
     if length < 1e-6:
         return False
     straight = np.dot(inward, outward) / length < -0.65
-    farther = np.linalg.norm(coords[tip] - coords[0]) > 1.1 * np.linalg.norm(coords[joint] - coords[0])
+    farther = np.linalg.norm(coords[tip] - coords[0]) > 1.1 * np.linalg.norm(
+        coords[joint] - coords[0]
+    )
     return bool(straight and farther)
+
+
+def extensions(coords):
+    return tuple(finger_extended(coords, i, i + 1, i + 3) for i in (5, 9, 13, 17))
+
+
+V_POSE = (True, True, False, False)
 
 
 def scroll_pose(coords):
     """Index and middle extended, ring and little finger folded."""
-    extended = [finger_extended(coords, i, i + 1, i + 3) for i in (5, 9, 13, 17)]
-    return extended == [True, True, False, False]
+    return extensions(coords) == V_POSE
 
 
 class HandMouse:
@@ -38,11 +45,34 @@ class HandMouse:
         self.last = None
         self.anchor = None
         self.scroll_y = None
+        self.scroll_hint = ""
+
+    def guide_v(self, fingers_open, extended, learned):
+        if self.scrolling:
+            return "V actif : descendez ou remontez"
+        if self.candidate == "scroll":
+            return "Gardez le V immobile"
+        if not self.armed:
+            return "Ouvrez les cinq doigts d'abord"
+        if learned:
+            return "Montrez le V appris"
+        if not fingers_open:
+            return "Ecartez le pouce"
+        prompts = (
+            "Tendez l'index",
+            "Tendez le majeur",
+            "Repliez l'annulaire",
+            "Repliez le petit doigt",
+        )
+        return next(
+            (msg for msg, got, want in zip(prompts, extended, V_POSE) if got != want), "Gardez le V"
+        )
 
     def cancel(self):
         event = "cancel" if self.pressed or self.right_pressed or self.scrolling else None
         self.armed = self.pressed = self.right_pressed = self.scrolling = False
         self.since = self.candidate = self.last = self.anchor = self.scroll_y = None
+        self.scroll_hint = ""
         return self.point.copy(), event
 
     def update(self, hand, now, aspect, *, pose=None):
@@ -57,9 +87,12 @@ class HandMouse:
             return self.cancel()
         index_gap = np.linalg.norm(coords[4] - coords[8]) / scale
         middle_gap = np.linalg.norm(coords[4] - coords[12]) / scale
+        extended = ()
         if pose is None:
             fingers_open = index_gap > 0.5 and middle_gap > 0.5
-            is_scroll = fingers_open and scroll_pose(coords)
+            if fingers_open:
+                extended = extensions(coords)
+            is_scroll = extended == V_POSE
             left, right = index_gap < 0.3, middle_gap < 0.3 and index_gap > 0.5
             release_left, release_right = index_gap > 0.5, middle_gap > 0.5
         else:
@@ -67,6 +100,7 @@ class HandMouse:
             fingers_open, is_scroll = pose == "open", pose == "scroll"
             left, right = pose == "left", pose == "right"
             release_left, release_right = not left, not right
+        self.scroll_hint = self.guide_v(fingers_open, extended, pose is not None)
         palm = np.mean([[hand[i].x, hand[i].y] for i in (0, 5, 9, 13, 17)], axis=0)
         alpha = 1 - math.exp(-elapsed / 0.06)
 

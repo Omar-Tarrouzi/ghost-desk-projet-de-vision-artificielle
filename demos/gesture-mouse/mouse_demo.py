@@ -73,8 +73,12 @@ def run_replay(title):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--camera", type=int, default=0)
-    parser.add_argument("--replay", action="store_true", help="Simulation sans camera")
-    parser.add_argument("--desk-test", action="store_true", help="Clavier de bureau sans camera")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--replay", action="store_true", help="Simulation sans camera")
+    modes.add_argument("--desk-test", action="store_true", help="Clavier de bureau sans camera")
+    modes.add_argument("--desk", action="store_true", help="Clavier de bureau direct")
+    modes.add_argument("--desk-two", action="store_true", help="Deux index, chacun dans sa moitie")
+    modes.add_argument("--windows-mouse", action="store_true", help="Souris systeme Windows, maintenir F8")
     args = parser.parse_args()
     title = "GhostDesk - souris gestuelle"
     if args.desk_test:
@@ -95,6 +99,25 @@ def main():
     model = Path(__file__).with_name("hand_landmarker.task")
     if not model.is_file():
         parser.exit(1, "Modele manquant. Telechargez hand_landmarker.task comme indique dans le README.\n")
+    if args.desk or args.desk_two or args.windows_mouse:
+        camera = cv2.VideoCapture(args.camera)
+        try:
+            if not camera.isOpened():
+                parser.error("Camera indisponible. Fermez les autres apercus.")
+            with make_tracker(model, num_hands=2 if args.desk_two else 1) as tracker:
+                if args.windows_mouse:
+                    from live_mouse import run_windows
+                    run_windows(camera, tracker, landmarks)
+                else:
+                    from group_keyboard import GroupKeyboard
+                    from desk_keyboard import run_desk
+                    title = "GhostDesk - Clavier bureau"
+                    cv2.namedWindow(title, cv2.WINDOW_AUTOSIZE)
+                    run_desk(GroupKeyboard(), camera, tracker, title, dual=args.desk_two)
+        finally:
+            camera.release()
+            cv2.destroyAllWindows()
+        return
     # Importing SciPy/sklearn on a cold Windows machine can take several seconds.
     # Do it while the camera starts, so the last capture doesn't freeze the UI.
     warmup = Thread(target=import_module, args=("sklearn.svm",), daemon=True)

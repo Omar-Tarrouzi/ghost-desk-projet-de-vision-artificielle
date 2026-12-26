@@ -1,5 +1,15 @@
 # Démonstration de souris gestuelle
 
+Le [guide de passation](../../docs/PASSATION.md) explique les raccourcis selon le mode, les mesures et les limites. Dans cette fenêtre, **D** ouvre le clavier sur bureau. Les commandes suivantes ouvrent directement les variantes du clavier, à exécuter séparément.
+
+```powershell
+uv run --locked --python 3.11 python mouse_demo.py --desk --camera 0
+uv run --locked --python 3.11 python mouse_demo.py --desk-two --camera 0
+uv run --locked --python 3.11 python mouse_demo.py --desk-test
+```
+
+Le mode Windows facultatif est séparé de ces exercices. Voir les [consignes de contrôle réel](../../docs/PASSATION.md#souris-windows).
+
 Ouvrez PowerShell dans ce dossier. Avec Python 3.11 et uv, téléchargez une fois le modèle officiel de suivi des mains, puis démarrez la caméra de votre choix.
 
 ```powershell

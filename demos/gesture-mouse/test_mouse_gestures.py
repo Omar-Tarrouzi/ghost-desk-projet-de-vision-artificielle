@@ -27,6 +27,22 @@ def hand(pose="neutral", dy=0):
 
 
 class ExtendedGesturesTests(unittest.TestCase):
+    def test_v_coach_tracks_arming_finger_and_confirmation(self):
+        mouse = HandMouse()
+        mouse.update(hand("scroll"), 0, 1)
+        self.assertIn("Ouvrez",mouse.scroll_hint)
+        mouse.update(hand(),.05,1)
+        mouse.update(hand(),.10,1)
+        self.assertIn("annulaire",mouse.scroll_hint)
+        mouse.update(hand("scroll"),.15,1)
+        mouse.update(hand("scroll"),.3,1)
+        self.assertIn("immobile",mouse.scroll_hint)
+        mouse.update(hand("scroll"),.48,1)
+        mouse.update(hand("scroll"),.52,1)
+        self.assertIn("actif",mouse.scroll_hint)
+        mouse.update(None,.6,1)
+        self.assertFalse(mouse.scroll_hint)
+
     def begin(self, pose):
         mouse = HandMouse()
         mouse.update(hand(), 0, 1)

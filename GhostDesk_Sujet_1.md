@@ -22,7 +22,7 @@ GhostDesk permet de manipuler des documents dans un bureau simulé. L’utilisat
 
 *Exemple de simulation. La vignette montre les points fournis au moteur de règles. Le rectangle vert donne un aperçu de la sélection avant le relâchement.*
 
-Le prototype agit dans sa propre fenêtre. Il ne commande pas la souris système. La saisie de texte est une extension expérimentale de la même interface.
+La démonstration par défaut agit dans sa propre fenêtre. Le [mode Windows facultatif](docs/PASSATION.md#souris-windows) utilise une commande maintenue pour autoriser les déplacements, les clics et le défilement sur le PC. La saisie de texte est une extension expérimentale de la même interface.
 
 ### Extension — écrire en combinant regard et main
 
@@ -35,6 +35,8 @@ Le précédent essai sur la grille numérique donnait **3 cases sur 9** avant co
 ### Extension — clavier sur le plan de la table
 
 La touche **D** ouvre un [prototype de frappe sur bureau](docs/CLAVIER_LIVE.md). Une homographie associe l’index à une touche. Une médiane temporelle et deux seuils permettent d’expérimenter une frappe par descente et remontée. La correction lexicale favorise les substitutions entre touches voisines. La validation manuelle par Espace reste disponible. **C** copie le texte dans le presse-papiers Windows sur demande.
+
+Dans le clavier, **A** compare 14 couples de paramètres sur huit prises, puis mesure le réglage retenu et la référence fixe sur quatre nouvelles prises. **P** utilise le pincement comme confirmation volontaire. Une variante à deux index suit chaque moitié de l’image séparément. Le [rapport de frappe](demos/gesture-mouse/desk_report.py) calcule précision, rappel et F1 sur les essais de test terminés. Il distingue aussi les répétitions et les interruptions. La mesure du contact réel nécessite encore des essais filmés.
 
 ## 2. Correspondance avec le cahier des charges
 
@@ -115,7 +117,7 @@ Ces résultats illustrent pourquoi une extrapolation aide lors d’un mouvement 
 
 ## 6. État vérifié et démonstration
 
-- **73 tests automatisés réussis** au total, dont 15 dans le projet principal et 58 dans le dossier des démonstrateurs, expériences de clavier et de regard comprises. Ces vérifications incluent des entrées synthétiques.
+- **90 tests automatisés réussis** au total, dont 15 dans le projet principal et 75 dans le dossier des démonstrateurs. Les tests de frappe utilisent des entrées synthétiques. Les tests du mode Windows utilisent une sortie simulée. Ils ne mesurent pas la précision réelle du clavier.
 - **Webcam intégrée.** Acquisition, localisation de la main sur CPU, entraînement et évaluation du SVM vérifiés sur la session ci-dessus. La fiabilité des actions complètes reste à mesurer.
 - **Simulation reproductible.** Un clic, un dépôt réussi, neuf pas de défilement dans les deux sens et quatre fichiers sélectionnés (1, 2, 4 et 5). Les points sont générés artificiellement et traversent le moteur de règles. La simulation ne teste ni la caméra, ni MediaPipe, ni le SVM.
 

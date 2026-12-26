@@ -1,5 +1,7 @@
 # GhostDesk — Prise en main et développement du clavier sur bureau
 
+Pour les modes à deux index, le calibrage du contact et les essais sur Windows, commencer par le [guide de reprise](PASSATION.md).
+
 La branche de départ est `feature/camera-preview`. La touche **D** combine la projection du clavier et un premier détecteur temporel. **Le survol d’une touche ne prouve pas que le doigt a touché la table.** Le [guide de tournage et de développement](CLAVIER_LIVE.md) décrit la version intégrée et les travaux restants. Les deux expériences indépendantes ci-dessous restent disponibles pour isoler les erreurs.
 
 ## 1. Installer et vérifier le projet
@@ -75,7 +77,7 @@ Créer une branche personnelle à partir de la version récupérée. Exemple pou
 git switch -c feature/desk-keyboard
 ```
 
-1. **Localiser une touche.** Le démonstrateur `desk_keyboard.py` réutilise déjà la géométrie de l’overlay avec le point 8 d’une seule main. Mesurer les erreurs aux coins, entre les touches et au centre sur une table en perspective.
+1. **Localiser une touche.** Le démonstrateur `desk_keyboard.py` réutilise la géométrie de l’overlay avec le point 8 de chaque main suivie. Mesurer les erreurs aux coins, entre les touches et au centre sur une table en perspective.
 2. **Détecter un contact.** Utiliser `motion_score` comme référence. Constituer une courte fenêtre temporelle par doigt avec horodatage, position du bout du doigt, taille apparente de la main et trajectoire. Comparer amplitude, vitesse de descente et remontée, flexion et profondeur relative. La coordonnée z de MediaPipe ne mesure pas la distance à la table. Pour entraîner un SVM frappe/survol, enrichir la collecte avec les séries temporelles et un identifiant de session. Les CSV actuels ne conservent pas toutes ces caractéristiques. Réserver des sessions entières au test.
 3. **Émettre une seule lettre.** Concevoir les états survol → descente → contact confirmé → attente du relèvement. Mémoriser la touche au moment du contact. Un maintien ne doit jamais répéter le caractère. En cas de perte du doigt, de changement de mode ou de recalibrage, annuler la frappe en cours. Afficher le texte dans la fenêtre uniquement.
 4. **Intégrer au projet.** Créer un détecteur dans `src/ghostdesk/keyboard/` conforme à [Detector](../src/ghostdesk/core/interfaces.py). Convertir les points en [HandObservation](../src/ghostdesk/core/events.py) avec dimensions et temps en secondes. Appeler `process(hands)` par image et `reset()` après interruption. Exemple de sortie proposé, à valider ensemble pour le contenu du payload.

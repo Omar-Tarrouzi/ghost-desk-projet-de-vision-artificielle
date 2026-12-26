@@ -1,10 +1,23 @@
 # GhostDesk
 
+[Préparer la démo, tester les modes et reprendre le développement](docs/PASSATION.md)
+
 [Installation, tests et développement du clavier sur bureau](docs/DEMARRAGE_ET_CLAVIER.md)
 
 **D** ouvre le clavier sur bureau dans la démo webcam. [Guide du prototype, notions du cours et tournage](docs/CLAVIER_LIVE.md). Pour essayer la correction sans caméra, exécutez `uv run --locked --python 3.11 python mouse_demo.py --desk-test` depuis `demos/gesture-mouse`.
 
-GhostDesk transforme les mouvements d’une main filmée par une webcam en actions de souris. Dans un bureau simulé, l’utilisateur peut cliquer, déplacer une carte, faire défiler des documents et sélectionner plusieurs fichiers. Les actions restent dans la fenêtre.
+GhostDesk transforme les mouvements d’une main filmée par une webcam en actions de souris. Dans un bureau simulé, l’utilisateur peut cliquer, déplacer une carte, faire défiler des documents et sélectionner plusieurs fichiers. Les actions restent dans la fenêtre par défaut. Un mode Windows distinct, lancé explicitement avec `--windows-mouse`, permet de piloter le pointeur réel en maintenant F8.
+
+## Démarrage rapide sous Windows
+
+Avec uv installé, depuis la racine du dépôt dans PowerShell, préparer les modèles et les tests puis choisir une démonstration.
+
+```powershell
+.\Preparer.ps1 -AvecRegard
+.\Presentation.cmd
+```
+
+Les options **4** et **5** ouvrent le clavier de bureau avec un ou deux index. **P** confirme par pincement, **A** calibre la frappe et **T** active la détection expérimentale du mouvement. La [procédure manuelle](docs/DEMARRAGE_ET_CLAVIER.md) reste disponible si les scripts PowerShell sont désactivés.
 
 ## Essayer la souris gestuelle
 

@@ -262,6 +262,13 @@ def draw(practice, point, mouse, frame, tracked, paused=False, *, hand=None,
         label("CARTE", tuple(origin + [42, 52]), 0.65)
         label(f"Depots reussis: {practice.drops}", (410, 250), 0.7)
     elif practice.mode == 2:
+        if tracked and not paused:
+            progress = 1.0 if mouse.scrolling else 0.0
+            if mouse.candidate == "scroll":
+                progress = min(1., (mouse.last - mouse.since) / .3)
+            label(mouse.scroll_hint, (20, 478), 0.53, accent if mouse.scrolling else yellow)
+            cv2.rectangle(canvas, (20, 496), (345, 505), (64, 53, 43), -1)
+            cv2.rectangle(canvas, (20, 496), (20+int(325*progress),505), accent,-1)
         cv2.rectangle(canvas, (390, 170), (930, 535), (45, 39, 34), -1)
         for i in range(6):
             label(f"Document {practice.scroll_offset + i + 1:02d}", (420, 215 + 52 * i), 0.7)
