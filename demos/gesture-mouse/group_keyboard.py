@@ -29,6 +29,10 @@ class GroupKeyboard:
         self.group = self.smooth = None
         self.pinch = PinchInput(((0, 0), (1, 1)))
 
+    def select_key(self, key):
+        self.text += " " if key == "SPACE" else key.lower()
+        self.group = None
+
     @property
     def suggestions(self):
         prefix = fold(self.text.rsplit(" ", 1)[-1])

@@ -241,7 +241,7 @@ def draw(practice, point, mouse, frame, tracked, paused=False, *, hand=None,
         method = "SVM" if learned else "Regles"
         status = "A : entrainer le SVM" if model is None else f"Test : {model.hits}/4   S : sauver profil"
         label(f"{method}    /    {status}", (440, 42), 0.62, accent)
-        label("1-4 Exercices   K Clavier main   G Regard   A Apprendre   M Methode   P Prediction   Espace Pause   R Reset   Esc Quitter", (20, 83), 0.44)
+        label("1-4 Exercices   D Bureau   K Main   G Regard   A Apprendre   M Methode   P Prediction   Espace Pause   R Reset   Esc Quitter", (20, 83), 0.43)
     status_color = (170, 230, 145) if tracked else (140, 190, 255)
     label("21 points" if tracked else "Montrez une main entiere", (20, 342), 0.52, status_color)
     if vector is not None:

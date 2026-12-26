@@ -74,8 +74,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--camera", type=int, default=0)
     parser.add_argument("--replay", action="store_true", help="Simulation sans camera")
+    parser.add_argument("--desk-test", action="store_true", help="Clavier de bureau sans camera")
     args = parser.parse_args()
     title = "GhostDesk - souris gestuelle"
+    if args.desk_test:
+        from group_keyboard import GroupKeyboard
+        from desk_keyboard import run_desk
+        cv2.namedWindow(title, cv2.WINDOW_AUTOSIZE)
+        try:
+            run_desk(GroupKeyboard(), None, None, title)
+        finally:
+            cv2.destroyAllWindows()
+        return
     if args.replay:
         try:
             run_replay(title + " (simulation)")
@@ -167,7 +177,7 @@ def main():
                 key = cv2.waitKey(1) & 0xff
                 if key == 27 or cv2.getWindowProperty(title, cv2.WND_PROP_VISIBLE) < 1:
                     break
-                if key in b"kKgG":
+                if key in b"kKgGdD":
                     from group_keyboard import GroupKeyboard, run_keyboard
                     keyboard = keyboard or GroupKeyboard()
                     practice.cancel()
@@ -175,7 +185,11 @@ def main():
                     if forecast:
                         forecast.update(None, now)
                     cv2.setMouseCallback(title, lambda *args: None)
-                    practice.message = run_keyboard(keyboard, camera, tracker, title, key in b"gG")
+                    if key in b"dD":
+                        from desk_keyboard import run_desk
+                        practice.message = run_desk(keyboard, camera, tracker, title)
+                    else:
+                        practice.message = run_keyboard(keyboard, camera, tracker, title, key in b"gG")
                     if cv2.getWindowProperty(title, cv2.WND_PROP_VISIBLE) < 1:
                         break
                     cv2.setMouseCallback(title, click_tab)

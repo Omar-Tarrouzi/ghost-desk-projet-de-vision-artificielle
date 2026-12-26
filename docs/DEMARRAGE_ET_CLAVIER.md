@@ -1,6 +1,6 @@
 # GhostDesk — Prise en main et développement du clavier sur bureau
 
-La branche de départ est `feature/camera-preview`. La souris et le clavier par groupes fonctionnent dans une fenêtre de démonstration. Deux expériences complémentaires permettent déjà de projeter un AZERTY dans la vidéo et d’étudier les frappes. **Le survol d’une touche ne prouve pas que le doigt a touché la table.** L’objectif du prochain développement est de combiner ces deux expériences.
+La branche de départ est `feature/camera-preview`. La touche **D** combine la projection du clavier et un premier détecteur temporel. **Le survol d’une touche ne prouve pas que le doigt a touché la table.** Le [guide de tournage et de développement](CLAVIER_LIVE.md) décrit la version intégrée et les travaux restants. Les deux expériences indépendantes ci-dessous restent disponibles pour isoler les erreurs.
 
 ## 1. Installer et vérifier le projet
 
@@ -67,7 +67,7 @@ uv run --locked --python 3.11 python tap_pilot.py --camera $cam
 
 Dans [tap_pilot.py](../demos/gesture-mouse/tap_pilot.py), démarrer avec Espace. Sur **TAP**, toucher le repère puis relever l’index. Sur **HOVER**, approcher le doigt sans contact puis le relever. Les 8 premiers essais servent au réglage et les 16 suivants à l’évaluation. Examiner la console et le CSV dans `results/`. Un essai interrompu peut produire un CSV partiel. Compter séparément les pertes de suivi et les faux déclenchements.
 
-## 4. Implémenter la frappe physique par étapes
+## 4. Faire évoluer le prototype vers une détection de contact
 
 Créer une branche personnelle à partir de la version récupérée. Exemple pour une nouvelle branche depuis la racine du dépôt.
 
@@ -75,7 +75,7 @@ Créer une branche personnelle à partir de la version récupérée. Exemple pou
 git switch -c feature/desk-keyboard
 ```
 
-1. **Localiser une touche.** Réutiliser la géométrie de l’overlay dans un nouveau démonstrateur `desk_keyboard.py`. Commencer avec une seule main et le point 8 de l’index. Conserver le même repère image pour les clics de calibration et le suivi. Passer les coordonnées en pixels à la projection inverse. Afficher la touche visée sans écrire de texte. Tester une table en perspective, les intervalles et les points hors clavier.
+1. **Localiser une touche.** Le démonstrateur `desk_keyboard.py` réutilise déjà la géométrie de l’overlay avec le point 8 d’une seule main. Mesurer les erreurs aux coins, entre les touches et au centre sur une table en perspective.
 2. **Détecter un contact.** Utiliser `motion_score` comme référence. Constituer une courte fenêtre temporelle par doigt avec horodatage, position du bout du doigt, taille apparente de la main et trajectoire. Comparer amplitude, vitesse de descente et remontée, flexion et profondeur relative. La coordonnée z de MediaPipe ne mesure pas la distance à la table. Pour entraîner un SVM frappe/survol, enrichir la collecte avec les séries temporelles et un identifiant de session. Les CSV actuels ne conservent pas toutes ces caractéristiques. Réserver des sessions entières au test.
 3. **Émettre une seule lettre.** Concevoir les états survol → descente → contact confirmé → attente du relèvement. Mémoriser la touche au moment du contact. Un maintien ne doit jamais répéter le caractère. En cas de perte du doigt, de changement de mode ou de recalibrage, annuler la frappe en cours. Afficher le texte dans la fenêtre uniquement.
 4. **Intégrer au projet.** Créer un détecteur dans `src/ghostdesk/keyboard/` conforme à [Detector](../src/ghostdesk/core/interfaces.py). Convertir les points en [HandObservation](../src/ghostdesk/core/events.py) avec dimensions et temps en secondes. Appeler `process(hands)` par image et `reset()` après interruption. Exemple de sortie proposé, à valider ensemble pour le contenu du payload.

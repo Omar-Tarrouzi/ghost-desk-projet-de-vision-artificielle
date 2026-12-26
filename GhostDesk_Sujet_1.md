@@ -32,6 +32,10 @@ La touche **G** remplace le pointage manuel par le regard. MediaPipe Face Landma
 
 Le précédent essai sur la grille numérique donnait **3 cases sur 9** avant comme après recentrage. Le clavier utilise donc de grandes cases et conserve le pointage manuel comme solution de repli. La précision de la saisie combinée reste à mesurer. **Échap** revient à la souris.
 
+### Extension — clavier sur le plan de la table
+
+La touche **D** ouvre un [prototype de frappe sur bureau](docs/CLAVIER_LIVE.md). Une homographie associe l’index à une touche. Une médiane temporelle et deux seuils permettent d’expérimenter une frappe par descente et remontée. La correction lexicale favorise les substitutions entre touches voisines. La validation manuelle par Espace reste disponible. **C** copie le texte dans le presse-papiers Windows sur demande.
+
 ## 2. Correspondance avec le cahier des charges
 
 Référence utilisée — *Cahiers des Charges Corrigés, Vision par Ordinateur & Audio (Pipelines Complets)*, sujet 1, étapes 1 à 4.
@@ -111,7 +115,7 @@ Ces résultats illustrent pourquoi une extrapolation aide lors d’un mouvement 
 
 ## 6. État vérifié et démonstration
 
-- **67 tests automatisés réussis** au total, dont 15 dans le projet principal et 52 dans le dossier des démonstrateurs, expériences de clavier et de regard comprises. Les tests couvrent notamment la normalisation, la séparation des prises, la perte de suivi, le passage des prédictions SVM aux commandes et la prévision à 120 ms.
+- **73 tests automatisés réussis** au total, dont 15 dans le projet principal et 58 dans le dossier des démonstrateurs, expériences de clavier et de regard comprises. Ces vérifications incluent des entrées synthétiques.
 - **Webcam intégrée.** Acquisition, localisation de la main sur CPU, entraînement et évaluation du SVM vérifiés sur la session ci-dessus. La fiabilité des actions complètes reste à mesurer.
 - **Simulation reproductible.** Un clic, un dépôt réussi, neuf pas de défilement dans les deux sens et quatre fichiers sélectionnés (1, 2, 4 et 5). Les points sont générés artificiellement et traversent le moteur de règles. La simulation ne teste ni la caméra, ni MediaPipe, ni le SVM.
 
@@ -124,4 +128,4 @@ Ces résultats illustrent pourquoi une extrapolation aide lors d’un mouvement 
 | 90 à 140 s | Appuyer sur **M** pour activer le SVM. Montrer le nom de la pose. Dans l’exercice **4**, partir d’une zone vide et sélectionner plusieurs fichiers. Revenir aux règles avec **M** si nécessaire. |
 | 140 à 180 s | Appuyer sur **P**, déplacer la main à vitesse régulière puis l’arrêter. Expliquer la différence entre classe actuelle, action et position future. |
 
-Sur le PC de présentation, ouvrir [Presentation.cmd](Presentation.cmd) et choisir **1** pour la webcam intégrée ou **2** pour la simulation. **Échap** ferme la fenêtre. Sur un autre PC, suivre le [guide d’installation et d’utilisation](demos/gesture-mouse/README.md). Le modèle MediaPipe doit être présent pour utiliser la caméra.
+Sur le PC de présentation, ouvrir [Presentation.cmd](Presentation.cmd) et choisir **1** puis **2** pour la caméra 1401. Dès le premier menu, **2** simule la souris et **3** le clavier. **Échap** quitte le mode courant. Sur un autre PC, suivre le [guide d’installation et d’utilisation](demos/gesture-mouse/README.md). Le modèle MediaPipe doit être présent pour utiliser la caméra.
