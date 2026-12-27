@@ -210,7 +210,7 @@ def draw(frame, state, mode, status, choices, hint=None, calibration=None, plot=
     return canvas
 
 
-def run_desk(state, camera, tracker, title, dual=False):
+def run_desk(state, camera, tracker, title, dual=False, desktop=None):
     offline = camera is None
     clicks = deque()
     selected = deque()
@@ -258,7 +258,7 @@ def run_desk(state, camera, tracker, title, dual=False):
         previous_size = (w, h)
         dx, dy = (WIDTH - w) // 2, (HEIGHT - h) // 2
         events, keys, signals = [], [], []
-        hint = None
+        hint = desktop.hint if desktop is not None else None
         while selected:
             source, word = selected.popleft()
             if source == state.text and not calibration:
@@ -363,6 +363,15 @@ def run_desk(state, camera, tracker, title, dual=False):
         key = cv2.waitKey(15) & 255
         if key == 27 or cv2.getWindowProperty(title, cv2.WND_PROP_VISIBLE) < 1:
             return "Retour a la souris"
+        if desktop is not None:
+            sent, message = desktop.poll(state.text, board is not None and calibration is None)
+            if message:
+                note, until = message, now + 3
+            if sent:
+                state.text = ""
+                undo.clear()
+                selected.clear()
+                control.set_mode(control.mode)
         if key in b"aA" and board and not offline:
             calibration = None if calibration else Calibration()
             saved = None

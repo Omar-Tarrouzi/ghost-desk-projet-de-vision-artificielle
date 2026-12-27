@@ -1,6 +1,7 @@
 """Standalone gesture exercises with a camera-controlled cursor."""
 
 import argparse
+import sys
 from importlib import import_module
 from pathlib import Path
 from threading import Thread
@@ -79,6 +80,7 @@ def main():
     modes.add_argument("--desk", action="store_true", help="Clavier de bureau direct")
     modes.add_argument("--desk-two", action="store_true", help="Deux index, chacun dans sa moitie")
     modes.add_argument("--windows-mouse", action="store_true", help="Souris systeme Windows, maintenir F8")
+    modes.add_argument("--windows-keyboard", action="store_true", help="Envoyer le brouillon au bureau Windows")
     args = parser.parse_args()
     title = "GhostDesk - souris gestuelle"
     if args.desk_test:
@@ -99,7 +101,9 @@ def main():
     model = Path(__file__).with_name("hand_landmarker.task")
     if not model.is_file():
         parser.exit(1, "Modele manquant. Telechargez hand_landmarker.task comme indique dans le README.\n")
-    if args.desk or args.desk_two or args.windows_mouse:
+    if (args.windows_mouse or args.windows_keyboard) and sys.platform != "win32":
+        parser.error("Ce mode nécessite Windows.")
+    if args.desk or args.desk_two or args.windows_mouse or args.windows_keyboard:
         camera = cv2.VideoCapture(args.camera)
         try:
             if not camera.isOpened():
@@ -113,7 +117,11 @@ def main():
                     from desk_keyboard import run_desk
                     title = "GhostDesk - Clavier bureau"
                     cv2.namedWindow(title, cv2.WINDOW_AUTOSIZE)
-                    run_desk(GroupKeyboard(), camera, tracker, title, dual=args.desk_two)
+                    desktop = None
+                    if args.windows_keyboard:
+                        from live_keyboard import DesktopDraft, WindowsTyping
+                        desktop = DesktopDraft(WindowsTyping())
+                    run_desk(GroupKeyboard(), camera, tracker, title, dual=args.desk_two, desktop=desktop)
         finally:
             camera.release()
             cv2.destroyAllWindows()

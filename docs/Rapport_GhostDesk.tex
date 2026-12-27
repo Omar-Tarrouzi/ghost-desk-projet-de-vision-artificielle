@@ -1,0 +1,94 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{fontspec}
+\usepackage[french]{babel}
+\usepackage[margin=25mm]{geometry}
+\usepackage{amsmath,booktabs,tabularx,graphicx,microtype}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{./}{docs/}}
+\setlength{\emergencystretch}{2em}
+\title{GhostDesk\\\large Reconnaissance gestuelle et clavier sur table par vision monoculaire}
+\author{Omar et Reda\\Projet de vision artificielle}
+\date{}
+\begin{document}
+\maketitle
+\begin{abstract}
+GhostDesk transforme le flux RGB d'une webcam en actions de souris et en saisie de texte. La chaîne associe 21 repères anatomiques, une normalisation géométrique, une analyse temporelle et un SVM personnalisé pour la reconnaissance des postures. Un clavier AZERTY projeté dans le retour vidéo combine homographie, confirmation volontaire et détection expérimentale de frappe. Une expérience de prédiction compare la position future du curseur à une référence immobile. Les essais distinguent reconnaissance de posture, sélection de la touche et détection du mouvement. Le prototype propose aussi un test de regard et un envoi explicite du texte vers une fenêtre Windows.
+\end{abstract}
+\tableofcontents
+
+\section{Problématique et périmètre}
+Le sujet 1 du cahier des charges demande une reconnaissance de gestes à partir d'images ou de vidéo sur CPU, avec extraction de repères, apprentissage sur des descripteurs normalisés et inférence en direct~\cite{cours}. Dans quelles conditions une webcam suffit-elle pour choisir une action et en confirmer le déclenchement~?
+
+La démonstration principale porte sur les clics, le défilement, le glisser-déposer et la sélection dans une fenêtre d'entraînement. Un mode Windows permet aussi le pointage, les clics et le défilement sur l'écran principal. Le clavier sur table accepte Espace, le pincement ou un mouvement descendant suivi d'un retour. La variante à deux index exige une main par moitié de l'image. Le regard sert à viser de grandes zones. La frappe libre à dix doigts constitue une extension de recherche.
+
+\section{Acquisition et extraction}
+OpenCV acquiert les images et convertit l'ordre BGR en RGB avant l'inférence. La souris affiche l'image en miroir. Le clavier conserve l'orientation de la caméra et redimensionne la vidéo en conservant ses proportions. MediaPipe Hand Landmarker fournit les positions des articulations et des extrémités. Pour une image de largeur $W$ et de hauteur $H$, le descripteur de posture utilise
+\[
+p_i=(x_i W/H,y_i),\qquad
+s=\lVert p_5-p_{17}\rVert_2,\qquad
+q_i=(p_i-p_0)/s .
+\]
+Les 42 coordonnées des 21 points $q_i$ sont complétées par les distances pouce--index et pouce--majeur. Le vecteur de 44 composantes compense la translation du poignet et la taille apparente de la main. Les rotations, occultations et erreurs de localisation peuvent encore modifier ces mesures.
+
+\section{Méthodes}
+\subsection{Reconnaissance de la main et commande de la souris}
+Les règles géométriques comparent les distances et l'extension des doigts. Des seuils distincts gèrent la fermeture et l'ouverture. Le V doit persister pendant 300~ms avant que le déplacement vertical de la paume fasse défiler. Le curseur emploie un lissage exponentiel. Une perte de suivi annule la commande en cours.
+
+Le SVM à noyau radial de scikit-learn classe quatre postures. La collecte comporte quatre prises d'apprentissage et quatre nouvelles prises d'évaluation, avec 12 images par prise. Les prises entières restent distinctes. Un vote majoritaire donne une décision par prise de test. Le même automate gère les transitions entre commandes. En mode Windows, maintenir F8 et présenter la main ouverte autorise les déplacements et les clics.
+
+\subsection{Projection de l'AZERTY et confirmation}
+Quatre correspondances entre le plan du clavier et l'image déterminent l'homographie $H_c$. Pour un index d'image $\tilde u=(u,v,1)^\mathsf{T}$, le point dans le clavier est obtenu par $\tilde k\sim H_c^{-1}\tilde u$, puis division par la dernière coordonnée. Cette mesure indique la touche survolée. Elle dépend de la hauteur du doigt et du point de vue.
+
+La frappe utilise la coordonnée verticale de l'index relativement aux points 5 et 17, exprimée en largeurs de paume. Une médiane sur trois images lisse le signal. L'automate ouvre sa fenêtre temporelle au début du mouvement, mémorise la touche du pic et attend la remontée. Huit prises comparent sept seuils et deux orientations du signal. Quatre nouvelles prises servent à comparer au seuil initial de $0{,}12$. La trajectoire reste une estimation indirecte du contact.
+
+La correction compare le mot en cours au lexique français. Une substitution entre touches voisines coûte $0{,}55$, une permutation adjacente $0{,}70$ et une insertion ou suppression $1$. Le mot proposé reste à confirmer. Après correction, le mode Windows permet de sélectionner la fenêtre avec F7 et d'envoyer le brouillon avec F9. L'envoi se fait en Unicode à la fenêtre sélectionnée lorsqu'elle est active.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.82\linewidth]{signal-frappe.png}
+\caption{Simulation du clavier. Le graphe montre l'amplitude et le seuil. « salut » est proposé à partir de « salit ».}
+\end{figure}
+
+\subsection{Prédiction et regard}
+Une régression linéaire sur les positions récentes estime la vitesse du curseur. La prévision est calculée à $t+120$~ms. L'erreur est la distance à la position observée à cette échéance, interpolée entre deux observations. La référence conserve la position présente. La prévision reste visuelle.
+
+Le regard utilise les iris et les coins des yeux estimés par Face Landmarker. Une régression régularisée apprend la correspondance avec les points affichés. Le protocole comporte 17 points d'ajustement, trois de recentrage et neuf points distincts de test. Le clavier par groupes utilise les grandes zones ainsi obtenues avec une confirmation par pincement ou Espace.
+
+\section{Correspondance avec le cours}
+\noindent\begin{tabularx}{\linewidth}{@{}l X@{}}
+\toprule
+Support & Mise en œuvre \\
+\midrule
+TP1 et TP3 & Canaux BGR/RGB, réflexion horizontale, redimensionnement et homographie. \\
+TD4 & Description de la main par points caractéristiques et rapports géométriques. \\
+TP2 et TP4 & Médiane temporelle, lissage exponentiel et décision par seuils. \\
+TP5 & Descripteur normalisé, SVM, séparation par prise et matrice de confusion. \\
+\bottomrule
+\end{tabularx}
+
+\section{Évaluation}
+\noindent\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.28\linewidth} X@{}}
+\toprule
+Essai & Observation et portée \\
+\midrule
+Postures sur webcam & 4 prises sur 4 correctes, une par classe, dans une session personnalisée. Une répétition multi-utilisateur est nécessaire pour estimer la généralisation. \\
+Regard sur webcam & 3 cases sur 9 lors du dernier essai documenté, avec et sans recentrage. \\
+Ancien pilote frappe/survol & Essai partiel. Sur trois frappes de test, aucune détectée. L'indicateur d'amplitude déclenche une fois sur trois survols. Ces chiffres concernent le pilote précédent. \\
+Prévision sur simulation & Erreur moyenne de 2,78~px sur 832 comparaisons, contre 8,15~px pour la référence immobile. Sur un arrêt brusque synthétique, la référence immobile est meilleure. \\
+Tests logiciels & 93 tests automatisés couvrent le cœur du projet et les démonstrateurs. Les tests de frappe et de transfert font notamment appel à des entrées et sorties simulées. \\
+\bottomrule
+\end{tabularx}
+
+Pour mesurer la frappe réelle, filmer l'index de profil et annoter le contact, la touche cible et l'heure. Rapporter séparément le rappel, la précision, le taux de bonnes lettres, les doublons et les interruptions. Calculer $F_1=2PR/(P+R)$ lorsque le dénominateur est défini. L'export et le rapport automatique utilisent la consigne de la prise comme référence. L'analyse des films peut affiner ces étiquettes. Plusieurs cadrages et personnes sont nécessaires pour sélectionner un réglage robuste.
+
+\section{Reproduction}
+Le dépôt~\cite{repo} fournit un environnement Python~3.11 verrouillé avec uv. Sous Windows, exécuter \texttt{Preparer.ps1 -AvecRegard}, puis \texttt{Presentation.cmd}. L'option 3 teste le clavier sans webcam, l'option 4 démarre le bureau à un index, l'option 5 utilise les deux index et l'option 6 active l'envoi vers Windows. Pour filmer, montrer dans l'ordre la calibration géométrique, la lettre survolée, une confirmation, puis une correction et son transfert au Bloc-notes. Le guide de passation détaille les commandes et la collecte.
+
+\section{Conclusion}
+GhostDesk relie les primitives de la main à des commandes temporelles et à une saisie corrigée. La reconnaissance de posture fournit une preuve de fonctionnement sur une session. L'estimation du contact, le regard et les croisements des mains restent sensibles aux conditions de prise de vue. La confirmation par pincement et l'envoi explicite du brouillon constituent le parcours de démonstration retenu.
+
+\begin{thebibliography}{9}
+\bibitem{cours} Cahiers des charges corrigés, \emph{Vision par ordinateur et audio, pipelines complets}, sujet 1, et supports des TP1 à TP5 et du TD4.
+\bibitem{repo} GhostDesk, \emph{Code source, scripts de reproduction et guide de passation}. \url{https://github.com/Omar-Tarrouzi/ghost-desk-projet-de-vision-artificielle}
+\end{thebibliography}
+\end{document}

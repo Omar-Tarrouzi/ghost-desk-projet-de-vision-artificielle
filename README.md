@@ -2,6 +2,8 @@
 
 [Préparer la démo, tester les modes et reprendre le développement](docs/PASSATION.md)
 
+[Rapport académique LaTeX](docs/Rapport_GhostDesk.tex)
+
 [Installation, tests et développement du clavier sur bureau](docs/DEMARRAGE_ET_CLAVIER.md)
 
 **D** ouvre le clavier sur bureau dans la démo webcam. [Guide du prototype, notions du cours et tournage](docs/CLAVIER_LIVE.md). Pour essayer la correction sans caméra, exécutez `uv run --locked --python 3.11 python mouse_demo.py --desk-test` depuis `demos/gesture-mouse`.
@@ -18,6 +20,8 @@ Avec uv installé, depuis la racine du dépôt dans PowerShell, préparer les mo
 ```
 
 Les options **4** et **5** ouvrent le clavier de bureau avec un ou deux index. **P** confirme par pincement, **A** calibre la frappe et **T** active la détection expérimentale du mouvement. La [procédure manuelle](docs/DEMARRAGE_ET_CLAVIER.md) reste disponible si les scripts PowerShell sont désactivés.
+
+L’option **6** ouvre le clavier Windows. Préparer le texte dans GhostDesk, activer l’application cible, puis appuyer sur **F7** pour la choisir et **F9** pour envoyer le brouillon.
 
 ## Essayer la souris gestuelle
 

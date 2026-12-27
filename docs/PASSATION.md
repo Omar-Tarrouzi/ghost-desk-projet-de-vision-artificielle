@@ -90,12 +90,9 @@ Ouvrir un document de test sans enjeu sur l’écran principal. **Maintenir F8 e
 
 ## Clavier Windows en direct
 
-Pour la démo actuelle, composer le texte dans le clavier GhostDesk, appuyer sur **C**, puis coller avec **Ctrl+V** dans le Bloc-notes. Pour ajouter la saisie directe, partir de `desk_keyboard.py` et suivre ce parcours.
+Choisir **6** dans `Presentation.cmd` ou lancer `mouse_demo.py --windows-keyboard --camera 0` avec l’identifiant de la webcam. Calibrer les quatre coins, saisir et corriger le brouillon dans GhostDesk. Dans le Bloc-notes, placer le curseur au point d’insertion, appuyer sur **F7** pour choisir la fenêtre, puis sur **F9** pour envoyer. Garder GhostDesk visible à côté du Bloc-notes. Retourner dans GhostDesk pour préparer le prochain brouillon. Échap ferme la démo lorsque GhostDesk a le focus.
 
-1. Ajouter un mode Windows à activation explicite. Choisir une fenêtre cible, afficher son titre et maintenir **F8** pour autoriser la saisie. Au relâchement, suspendre les envois et annuler toute frappe en cours. Si la fenêtre active change, suspendre et demander de sélectionner à nouveau la cible. Échap ferme le mode.
-2. Utiliser la lettre confirmée par Espace, par le pincement ou par le détecteur temporel pour produire un seul événement `KEY_PRESS`. Brancher une sortie Windows distincte qui utilise `SendInput` en mode Unicode. Vérifier la fenêtre active juste avant chaque envoi. Garder le widget de saisie actuel pour la simulation et comme aperçu.
-3. Commencer avec les lettres, l’espace et Retour arrière. Pour les suggestions, ajouter un mode « envoyer le mot validé » dans lequel GhostDesk conserve le mot en cours jusqu’à sa confirmation. Le mot corrigé est envoyé une seule fois. Cette méthode permet de corriger les lettres sans modifier un texte que l’utilisateur a déjà édité dans l’application cible.
-4. Tester dans un Bloc-notes vierge avec « je suis prêt », deux lettres identiques et une correction « salit → salut ». Vérifier aussi l’absence d’envoi lors d’un survol, d’une perte de la main, d’un relâchement de F8 ou d’un changement de fenêtre. Tester le détecteur avec une sortie simulée, puis répéter sur Windows pour mesurer les omissions et les doublons.
+L’envoi utilise `SendInput` en Unicode via `live_keyboard.py`. Le brouillon reste dans GhostDesk si la cible est absente ou si l’envoi échoue. En cas d’envoi incomplet, vérifier le texte reçu avant de réessayer. Les raccourcis F7 et F9 peuvent également être reçus par la fenêtre cible. La copie par **C** reste disponible.
 
 ## Ce que le cours apporte à la vidéo
 
